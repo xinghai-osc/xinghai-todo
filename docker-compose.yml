@@ -3,42 +3,64 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: todo
-      POSTGRES_USER: todouser
-      POSTGRES_PASSWORD: todopass
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-todo}
+      POSTGRES_USER: ${POSTGRES_USER:-todouser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
       - todo-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U todouser -d todo"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
 
-  mailpit:
-    image: axllent/mailpit:latest
-    restart: unless-stopped
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-
-  app:
-    build: .
-    restart: unless-stopped
+  migrate:
+    build:
+      context: .
+      target: migrator
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+    command: ["pnpm", "db:migrate"]
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://todouser:todopass@postgres:5432/todo
-      APP_URL: http://localhost:3000
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      SMTP_FROM: 拾光 <hello@shiguang.local>
-      BETTER_AUTH_SECRET: change-me-in-production
+      NUXT_DATABASE_URL: ${NUXT_DATABASE_URL:?NUXT_DATABASE_URL must be set in .env}
+      NUXT_AUTH_SECRET: ${NUXT_AUTH_SECRET:?NUXT_AUTH_SECRET must be set in .env}
+      NUXT_PUBLIC_APP_URL: ${NUXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NUXT_DEMO_MODE: ${NUXT_DEMO_MODE:-false}
+      NUXT_SMTP_HOST: ${NUXT_SMTP_HOST:-}
+      NUXT_SMTP_PORT: ${NUXT_SMTP_PORT:-587}
+      NUXT_SMTP_USER: ${NUXT_SMTP_USER:-}
+      NUXT_SMTP_PASSWORD: ${NUXT_SMTP_PASSWORD:-}
+      NUXT_SMTP_FROM: ${NUXT_SMTP_FROM:-拾光 <no-reply@example.com>}
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   todo-postgres:

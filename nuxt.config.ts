@@ -22,17 +22,20 @@ export default defineNuxtConfig({
     },
   },
   runtimeConfig: {
-    databaseUrl: process.env.DATABASE_URL || '',
+    // Values are intentionally empty at build time. Nitro maps NUXT_* variables at runtime.
+    databaseUrl: '',
+    authSecret: '',
+    demoMode: false,
     smtp: {
-      host: process.env.SMTP_HOST || '',
-      port: process.env.SMTP_PORT || '1025',
-      user: process.env.SMTP_USER || '',
-      password: process.env.SMTP_PASSWORD || '',
-      from: process.env.SMTP_FROM || '拾光 <hello@shiguang.local>',
+      host: '',
+      port: '1025',
+      user: '',
+      password: '',
+      from: '拾光 <hello@shiguang.local>',
     },
     public: {
       appName: '拾光',
-      appUrl: process.env.APP_URL || 'http://localhost:3000',
+      appUrl: '',
     },
   },
 })
