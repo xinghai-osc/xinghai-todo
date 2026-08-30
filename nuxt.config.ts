@@ -5,6 +5,13 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
   modules: ['@nuxtjs/seo'],
+  nitro: {
+    // Bundle the SEO head runtime so production output does not depend on
+    // incomplete traced unhead package symlinks.
+    externals: {
+      inline: ['unhead', '@unhead/vue'],
+    },
+  },
   css: ['~/assets/css/main.css'],
   typescript: {
     strict: true,
