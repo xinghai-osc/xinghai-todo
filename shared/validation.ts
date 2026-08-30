@@ -1,0 +1,7 @@
+import { z } from 'zod'
+
+export const prioritySchema = z.enum(['high', 'medium', 'low', 'none'])
+export const createListSchema = z.object({ name: z.string().trim().min(1).max(100), description: z.string().max(1000).default(''), color: z.string().max(20).default('#6d5dfc'), icon: z.string().max(40).default('folder') })
+export const createTodoSchema = z.object({ listId: z.string().uuid(), parentId: z.string().uuid().nullable().optional(), title: z.string().trim().min(1).max(240), notes: z.string().max(10000).default(''), priority: prioritySchema.default('none'), dueDate: z.string().date().nullable().optional(), recurrenceRule: z.string().max(500).nullable().optional() })
+export const updateTodoSchema = createTodoSchema.partial().extend({ completed: z.boolean().optional(), version: z.number().int().positive() })
+export const shareLinkSchema = z.object({ targetType: z.enum(['list', 'todo']), listId: z.string().uuid().optional(), todoId: z.string().uuid().optional(), name: z.string().trim().min(1).max(80), permission: z.enum(['read', 'edit']), password: z.string().min(8).max(128).optional(), expiresAt: z.string().datetime().nullable().optional() }).superRefine((data, ctx) => { if (data.targetType === 'list' && !data.listId) ctx.addIssue({ code: 'custom', path: ['listId'], message: 'listId is required' }); if (data.targetType === 'todo' && !data.todoId) ctx.addIssue({ code: 'custom', path: ['todoId'], message: 'todoId is required' }) })
